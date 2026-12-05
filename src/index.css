@@ -1,25 +1,25 @@
 :root {
-  --bg-cream: #faf6f0;
-  --bg-oat: #f2ebe1;
-  --glass-bg: rgba(255, 255, 255, 0.76);
-  --glass-border: rgba(255, 255, 255, 0.92);
-  --stroke-warm: rgba(112, 82, 56, 0.14);
-  --ink-espresso: #261b14;
-  --ink-cocoa: #655246;
-  --ink-muted: #8a776a;
-  --accent-cookie: #b5652a;
-  --accent-cookie-hover: #9c521e;
-  --accent-soft: rgba(181, 101, 42, 0.11);
-  --evening-indigo: #3f4f78;
-  --evening-soft: rgba(63, 79, 120, 0.1);
-  --sage: #2e7654;
-  --sage-soft: rgba(46, 118, 84, 0.11);
-  --danger: #b43c3c;
-  --danger-soft: rgba(180, 60, 60, 0.1);
+  --bg-cream: #e3f1fb;
+  --bg-oat: #d4eaf9;
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.94);
+  --stroke-warm: rgba(58, 114, 163, 0.16);
+  --ink-espresso: #15283a;
+  --ink-cocoa: #415c75;
+  --ink-muted: #69839b;
+  --accent-cookie: #2c78b8;
+  --accent-cookie-hover: #216097;
+  --accent-soft: rgba(44, 120, 184, 0.12);
+  --evening-indigo: #395086;
+  --evening-soft: rgba(57, 80, 134, 0.11);
+  --sage: #25795b;
+  --sage-soft: rgba(37, 121, 91, 0.12);
+  --danger: #b43c4a;
+  --danger-soft: rgba(180, 60, 74, 0.1);
   --radius-lg: 22px;
   --radius-md: 14px;
   --radius-sm: 10px;
-  --shadow-frost: 0 14px 40px -18px rgba(58, 39, 24, 0.16);
+  --shadow-frost: 0 16px 42px -18px rgba(32, 74, 115, 0.22);
 }
 
 *,
@@ -68,9 +68,9 @@ p {
   overflow-x: hidden;
   padding-bottom: 56px;
   background:
-    radial-gradient(circle at 12% 10%, rgba(244, 211, 173, 0.38), transparent 44%),
-    radial-gradient(circle at 88% 14%, rgba(212, 224, 244, 0.42), transparent 42%),
-    linear-gradient(180deg, #faf6f0 0%, #f4eee6 100%);
+    radial-gradient(circle at 12% 10%, rgba(169, 217, 249, 0.75), transparent 46%),
+    radial-gradient(circle at 88% 14%, rgba(255, 255, 255, 0.65), transparent 44%),
+    linear-gradient(165deg, #d7ecfb 0%, #c8e4f8 52%, #dceffb 100%);
 }
 
 .ambient-blob {
@@ -82,19 +82,24 @@ p {
 }
 
 .blob-1 {
-  width: 340px;
-  height: 340px;
-  top: -80px;
+  width: 360px;
+  height: 360px;
+  top: -90px;
   right: 8%;
-  background: rgba(232, 184, 134, 0.25);
+  background: rgba(137, 200, 244, 0.48);
 }
 
 .blob-2 {
-  width: 300px;
-  height: 300px;
+  width: 320px;
+  height: 320px;
   bottom: 4%;
   left: -60px;
-  background: rgba(190, 206, 232, 0.26);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.cookie-logo-svg {
+  flex-shrink: 0;
+  filter: drop-shadow(0 6px 12px rgba(42, 92, 138, 0.22));
 }
 
 .top-nav {
@@ -263,7 +268,7 @@ p {
 }
 
 .dropzone {
-  border: 1.5px dashed rgba(181, 101, 42, 0.38);
+  border: 1.5px dashed rgba(44, 120, 184, 0.36);
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.55);
   padding: 30px 20px;
@@ -565,11 +570,11 @@ p {
 
 .btn-primary {
   border: 0;
-  background: linear-gradient(135deg, #c26d31 0%, #a4531c 100%);
+  background: linear-gradient(135deg, #3c8bd0 0%, #2468a6 100%);
   color: #fff;
   padding: 11px 18px;
   font-size: 0.9rem;
-  box-shadow: 0 8px 20px -8px rgba(164, 83, 28, 0.55);
+  box-shadow: 0 8px 20px -8px rgba(36, 104, 166, 0.5);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -676,7 +681,7 @@ p {
 .progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #c26d31 0%, #3a7d5c 100%);
+  background: linear-gradient(90deg, #4b9ce0 0%, #25795b 100%);
   transition: width 0.25s ease;
 }
 

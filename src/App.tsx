@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, Cookie, Loader2, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarDays, Loader2, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type {
   CalendarPreferences,
@@ -7,6 +7,7 @@ import type {
   StudyPlan,
 } from '../shared/types.ts';
 import { generateSchedule } from './api/client.ts';
+import { FrostedCookieLogo } from './components/FrostedCookieLogo.tsx';
 import { MaterialUploader } from './components/MaterialUploader.tsx';
 import { ScheduleView } from './components/ScheduleView.tsx';
 import {
@@ -19,6 +20,7 @@ const STORAGE_KEY = 'frosted-study-cookie-v1';
 
 interface SavedState {
   materials: StudyMaterial[];
+  startDate?: string;
   deadlineDate: string;
   planTitle: string;
   plan: StudyPlan | null;
@@ -64,12 +66,25 @@ export function App() {
     return [];
   });
 
+  const [startDate, setStartDate] = useState<string>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const saved = (JSON.parse(raw) as SavedState).startDate;
+        if (saved && saved >= todayIso) return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return tomorrowIso;
+  });
+
   const [deadlineDate, setDeadlineDate] = useState<string>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = (JSON.parse(raw) as SavedState).deadlineDate;
-        if (saved && saved >= tomorrowIso) return saved;
+        if (saved && saved >= todayIso) return saved;
       }
     } catch {
       // ignore
@@ -126,6 +141,7 @@ export function App() {
   useEffect(() => {
     const payload: SavedState = {
       materials,
+      startDate,
       deadlineDate,
       planTitle,
       plan,
@@ -137,10 +153,25 @@ export function App() {
     } catch {
       // ignore storage quota errors
     }
-  }, [materials, deadlineDate, planTitle, plan, progress, calendarPrefs]);
+  }, [materials, startDate, deadlineDate, planTitle, plan, progress, calendarPrefs]);
 
   const studyDayCount =
-    deadlineDate >= tomorrowIso ? countInclusiveDays(tomorrowIso, deadlineDate) : 0;
+    startDate >= todayIso && deadlineDate >= startDate
+      ? countInclusiveDays(startDate, deadlineDate)
+      : 0;
+
+  const formatStartLabel = (iso: string) => {
+    if (iso === todayIso) return `Today · ${formatShortDate(iso)}`;
+    if (iso === tomorrowIso) return `Tomorrow · ${formatShortDate(iso)}`;
+    return formatShortDate(iso);
+  };
+
+  const handleStartDateChange = (nextStart: string) => {
+    setStartDate(nextStart);
+    if (nextStart && deadlineDate < nextStart) {
+      setDeadlineDate(addDaysLocalIso(nextStart, 4));
+    }
+  };
 
   const handleAddMaterials = (items: StudyMaterial[]) => {
     setMaterials((prev) => {
@@ -160,8 +191,12 @@ export function App() {
       setError('Add at least one PDF, document, YouTube video, or set of notes first.');
       return;
     }
-    if (!deadlineDate || deadlineDate < tomorrowIso) {
-      setError('Please choose a target deadline of tomorrow or later.');
+    if (!startDate || startDate < todayIso) {
+      setError('Please choose a start date of today or later.');
+      return;
+    }
+    if (!deadlineDate || deadlineDate < startDate) {
+      setError('Target deadline must be on or after your start date.');
       return;
     }
 
@@ -171,6 +206,7 @@ export function App() {
       const generated = await generateSchedule({
         materials,
         deadlineDate,
+        startDate,
         clientToday: todayIso,
         planTitle: planTitle.trim() || undefined,
       });
@@ -184,11 +220,18 @@ export function App() {
     }
   };
 
+  const startPresets = [
+    { label: 'Today', date: todayIso },
+    { label: 'Tomorrow', date: tomorrowIso },
+    { label: 'In 2 Days', date: addDaysLocalIso(todayIso, 2) },
+    { label: 'Next Week', date: addDaysLocalIso(todayIso, 7) },
+  ];
+
   const presetDeadlines = [
-    { label: '3 Days', daysFromToday: 3 },
-    { label: '5 Days', daysFromToday: 5 },
-    { label: '1 Week', daysFromToday: 7 },
-    { label: '2 Weeks', daysFromToday: 14 },
+    { label: '3 Days', inclusiveDays: 3 },
+    { label: '5 Days', inclusiveDays: 5 },
+    { label: '1 Week', inclusiveDays: 7 },
+    { label: '2 Weeks', inclusiveDays: 14 },
   ];
 
   return (
@@ -198,9 +241,7 @@ export function App() {
 
       <header className="top-nav">
         <div className="brand" onClick={() => setViewMode('setup')} role="button" tabIndex={0}>
-          <div className="brand-mark">
-            <Cookie size={20} />
-          </div>
+          <FrostedCookieLogo size={46} />
           <div>
             <h1>Frosted Study Cookie</h1>
             <p>Bite-sized daily plans, nightly recaps &amp; retention quizzes</p>
@@ -237,11 +278,10 @@ export function App() {
             />
 
             <aside className="glass-card deadline-card">
-              <span className="step-eyebrow">Step 2 · Target Mastery Date</span>
-              <h2>Set Your Deadline</h2>
+              <span className="step-eyebrow">Step 2 · Study Timeline</span>
+              <h2>Pick Start &amp; Deadline</h2>
               <p className="muted-sm">
-                Your structured curriculum automatically begins <strong>tomorrow</strong> (
-                {formatShortDate(tomorrowIso)}) and paces every topic up to your deadline.
+                Choose the day you want to start studying and the deadline to master all your materials.
               </p>
 
               <div className="form-group">
@@ -259,6 +299,36 @@ export function App() {
               </div>
 
               <div className="form-group">
+                <label className="field-label" htmlFor="start-date-input">
+                  Start Studying On
+                </label>
+                <div className="date-input-wrap">
+                  <CalendarDays size={16} className="date-icon" />
+                  <input
+                    id="start-date-input"
+                    type="date"
+                    className="text-input date-input"
+                    min={todayIso}
+                    value={startDate}
+                    onChange={(e) => handleStartDateChange(e.target.value)}
+                  />
+                </div>
+
+                <div className="preset-row">
+                  {startPresets.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      className={`preset-pill ${startDate === preset.date ? 'active' : ''}`}
+                      onClick={() => handleStartDateChange(preset.date)}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="form-group">
                 <label className="field-label" htmlFor="deadline-date-input">
                   Target Deadline Date
                 </label>
@@ -268,7 +338,7 @@ export function App() {
                     id="deadline-date-input"
                     type="date"
                     className="text-input date-input"
-                    min={tomorrowIso}
+                    min={startDate >= todayIso ? startDate : todayIso}
                     value={deadlineDate}
                     onChange={(e) => setDeadlineDate(e.target.value)}
                   />
@@ -276,7 +346,8 @@ export function App() {
 
                 <div className="preset-row">
                   {presetDeadlines.map((preset) => {
-                    const target = addDaysLocalIso(todayIso, preset.daysFromToday);
+                    const base = startDate >= todayIso ? startDate : tomorrowIso;
+                    const target = addDaysLocalIso(base, preset.inclusiveDays - 1);
                     return (
                       <button
                         key={preset.label}
@@ -294,12 +365,12 @@ export function App() {
               <div className="plan-preview-box">
                 <div className="preview-row">
                   <span>Starts</span>
-                  <strong>Tomorrow · {formatShortDate(tomorrowIso)}</strong>
+                  <strong>{startDate >= todayIso ? formatStartLabel(startDate) : 'Choose valid date'}</strong>
                 </div>
                 <div className="preview-row">
                   <span>Deadline</span>
                   <strong>
-                    {deadlineDate >= tomorrowIso ? formatShortDate(deadlineDate) : 'Choose future date'}
+                    {deadlineDate >= startDate ? formatShortDate(deadlineDate) : 'Choose valid date'}
                   </strong>
                 </div>
                 <div className="preview-row">

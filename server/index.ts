@@ -206,9 +206,10 @@ app.post('/api/materials/youtube', async (req, res) => {
 
 app.post('/api/schedule/generate', (req, res) => {
   try {
-    const { materials, deadlineDate, clientToday, planTitle } = req.body as {
+    const { materials, deadlineDate, startDate, clientToday, planTitle } = req.body as {
       materials?: StudyMaterial[];
       deadlineDate?: string;
+      startDate?: string;
       clientToday?: string;
       planTitle?: string;
     };
@@ -226,6 +227,7 @@ app.post('/api/schedule/generate', (req, res) => {
     const plan = generateStudyPlan({
       materials,
       deadlineDate,
+      startDate,
       clientToday,
       planTitle,
     });

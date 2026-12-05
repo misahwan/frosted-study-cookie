@@ -50,6 +50,7 @@ export async function fetchSampleMaterials(): Promise<StudyMaterial[]> {
 export async function generateSchedule(params: {
   materials: StudyMaterial[];
   deadlineDate: string;
+  startDate?: string;
   clientToday: string;
   planTitle?: string;
 }): Promise<StudyPlan> {

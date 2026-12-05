@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { CalendarPreferences, ProgressState, StudyPlan } from '../../shared/types.ts';
-import { downloadFullPlanIcs } from '../utils/calendar.ts';
+import { addDaysLocalIso, downloadFullPlanIcs, getLocalTodayIso } from '../utils/calendar.ts';
 import { CalendarMenu } from './CalendarMenu.tsx';
 import { DailyQuiz } from './DailyQuiz.tsx';
 
@@ -46,6 +46,15 @@ export function ScheduleView({
 }: ScheduleViewProps) {
   const [selectedDayNum, setSelectedDayNum] = useState<number>(plan.days[0]?.dayNumber ?? 1);
   const [showTimeSettings, setShowTimeSettings] = useState(false);
+
+  const todayIso = getLocalTodayIso();
+  const tomorrowIso = addDaysLocalIso(todayIso, 1);
+
+  const getRelativeTag = (iso: string) => {
+    if (iso === todayIso) return 'Today';
+    if (iso === tomorrowIso) return 'Tomorrow';
+    return null;
+  };
 
   const activeDay =
     plan.days.find((d) => d.dayNumber === selectedDayNum) ?? plan.days[0];
@@ -83,7 +92,9 @@ export function ScheduleView({
       <section className="glass-card overview-bar">
         <div className="overview-left">
           <span className="step-eyebrow">
-            Starts Tomorrow ({plan.days[0]?.displayDate}) · {plan.totalDays} Day
+            Starts {getRelativeTag(plan.startDate) ? `${getRelativeTag(plan.startDate)} (` : ''}
+            {plan.days[0]?.displayDate}
+            {getRelativeTag(plan.startDate) ? ')' : ''} · {plan.totalDays} Day
             {plan.totalDays === 1 ? '' : 's'} to Deadline ({plan.deadlineDate})
           </span>
           <h2>{plan.title}</h2>
@@ -174,7 +185,7 @@ export function ScheduleView({
               <div className="day-pill-top">
                 <span>
                   Day {day.dayNumber}
-                  {day.dayNumber === 1 ? ' · Tomorrow' : ''}
+                  {getRelativeTag(day.date) ? ` · ${getRelativeTag(day.date)}` : ''}
                 </span>
                 {done && <Check size={13} className="day-done-icon" />}
               </div>

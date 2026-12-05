@@ -377,6 +377,7 @@ function getPhaseLabel(dayIdx: number, totalDays: number): string {
 export function generateStudyPlan(params: {
   materials: StudyMaterial[];
   deadlineDate: string;
+  startDate?: string;
   clientToday?: string;
   planTitle?: string;
 }): StudyPlan {
@@ -389,14 +390,22 @@ export function generateStudyPlan(params: {
       ? params.clientToday
       : formatIsoDate(new Date());
 
-  const startDate = addDaysIso(todayIso, 1); // Always starts tomorrow!
-  const spanFromTomorrow = diffDaysIso(startDate, params.deadlineDate);
+  const startDate =
+    params.startDate && /^\d{4}-\d{2}-\d{2}$/.test(params.startDate)
+      ? params.startDate
+      : addDaysIso(todayIso, 1);
 
-  if (Number.isNaN(spanFromTomorrow) || spanFromTomorrow < 0) {
-    throw new Error('Target deadline must be tomorrow or a later date.');
+  if (diffDaysIso(todayIso, startDate) < 0) {
+    throw new Error('Start date cannot be in the past.');
   }
 
-  const totalDays = Math.min(60, spanFromTomorrow + 1);
+  const spanDays = diffDaysIso(startDate, params.deadlineDate);
+
+  if (Number.isNaN(spanDays) || spanDays < 0) {
+    throw new Error('Target deadline must be on or after your start date.');
+  }
+
+  const totalDays = Math.min(60, spanDays + 1);
 
   // Order sections in logical learning order: Foundations (1) -> Core (2) -> Deep Dive (3)
   const allSections = params.materials.flatMap((m) => m.sections);

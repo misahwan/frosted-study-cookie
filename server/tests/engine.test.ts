@@ -60,7 +60,7 @@ test('generateStudyPlan always starts tomorrow and fills every day until deadlin
   }
 });
 
-test('generateStudyPlan rejects deadlines before tomorrow', () => {
+test('generateStudyPlan rejects deadlines before start date', () => {
   const materials = buildSampleMaterials();
   assert.throws(() => {
     generateStudyPlan({
@@ -68,5 +68,21 @@ test('generateStudyPlan rejects deadlines before tomorrow', () => {
       deadlineDate: '2026-12-05',
       clientToday: '2026-12-05',
     });
-  }, /tomorrow/i);
+  }, /start date/i);
+});
+
+test('generateStudyPlan supports choosing a custom start date', () => {
+  const materials = buildSampleMaterials();
+  const plan = generateStudyPlan({
+    materials,
+    startDate: '2026-12-08',
+    deadlineDate: '2026-12-10',
+    clientToday: '2026-12-05',
+  });
+
+  assert.equal(plan.startDate, '2026-12-08');
+  assert.equal(plan.deadlineDate, '2026-12-10');
+  assert.equal(plan.totalDays, 3);
+  assert.equal(plan.days[0].date, '2026-12-08');
+  assert.equal(plan.days[2].date, '2026-12-10');
 });
