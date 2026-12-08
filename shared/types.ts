@@ -102,3 +102,30 @@ export interface ProgressState {
   quizAnswers: Record<string, number>; // questionId -> selectedIndex
   quizSubmittedDays: Record<number, boolean>;
 }
+
+export interface SavedPlanSummary {
+  id: string;
+  title: string;
+  startDate: string;
+  deadlineDate: string;
+  totalDays: number;
+  isActive: boolean;
+  createdAt: string;
+  completionPct: number;
+}
+
+export interface DraftSettings {
+  startDate?: string;
+  deadlineDate?: string;
+  planTitle?: string;
+}
+
+export interface WorkspaceState {
+  materials: StudyMaterial[];
+  plans: SavedPlanSummary[];
+  activePlan: StudyPlan | null;
+  activeProgress: ProgressState;
+  calendarPrefs: CalendarPreferences;
+  draft: DraftSettings;
+  dbRelativePath: string;
+}

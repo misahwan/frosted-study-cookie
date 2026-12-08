@@ -1,12 +1,22 @@
-import { ArrowRight, CalendarDays, Loader2, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarDays, Database, Loader2, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type {
   CalendarPreferences,
   ProgressState,
+  SavedPlanSummary,
   StudyMaterial,
   StudyPlan,
 } from '../shared/types.ts';
-import { generateSchedule } from './api/client.ts';
+import {
+  activatePlan,
+  deleteMaterial,
+  deleteSavedPlan,
+  fetchWorkspace,
+  generateSchedule,
+  migrateLegacyWorkspace,
+  saveProgress,
+  saveSettings,
+} from './api/client.ts';
 import { FrostedCookieLogo } from './components/FrostedCookieLogo.tsx';
 import { MaterialUploader } from './components/MaterialUploader.tsx';
 import { ScheduleView } from './components/ScheduleView.tsx';
@@ -16,16 +26,16 @@ import {
   getLocalTodayIso,
 } from './utils/calendar.ts';
 
-const STORAGE_KEY = 'frosted-study-cookie-v1';
+const LEGACY_STORAGE_KEY = 'frosted-study-cookie-v1';
 
-interface SavedState {
-  materials: StudyMaterial[];
+interface LegacySavedState {
+  materials?: StudyMaterial[];
   startDate?: string;
-  deadlineDate: string;
-  planTitle: string;
-  plan: StudyPlan | null;
-  progress: ProgressState;
-  calendarPrefs: CalendarPreferences;
+  deadlineDate?: string;
+  planTitle?: string;
+  plan?: StudyPlan | null;
+  progress?: ProgressState;
+  calendarPrefs?: CalendarPreferences;
 }
 
 const DEFAULT_PROGRESS: ProgressState = {
@@ -56,104 +66,89 @@ export function App() {
   const tomorrowIso = addDaysLocalIso(todayIso, 1);
   const defaultDeadline = addDaysLocalIso(todayIso, 5);
 
-  const [materials, setMaterials] = useState<StudyMaterial[]>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return (JSON.parse(raw) as SavedState).materials ?? [];
-    } catch {
-      // ignore
-    }
-    return [];
-  });
+  const [loadingDb, setLoadingDb] = useState(true);
+  const [dbPath, setDbPath] = useState('data/study-cookie.db');
+  const [materials, setMaterials] = useState<StudyMaterial[]>([]);
+  const [startDate, setStartDate] = useState<string>(tomorrowIso);
+  const [deadlineDate, setDeadlineDate] = useState<string>(defaultDeadline);
+  const [planTitle, setPlanTitle] = useState<string>('');
+  const [plans, setPlans] = useState<SavedPlanSummary[]>([]);
+  const [plan, setPlan] = useState<StudyPlan | null>(null);
+  const [progress, setProgress] = useState<ProgressState>(DEFAULT_PROGRESS);
+  const [calendarPrefs, setCalendarPrefs] = useState<CalendarPreferences>(DEFAULT_CAL_PREFS);
 
-  const [startDate, setStartDate] = useState<string>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const saved = (JSON.parse(raw) as SavedState).startDate;
-        if (saved && saved >= todayIso) return saved;
-      }
-    } catch {
-      // ignore
-    }
-    return tomorrowIso;
-  });
-
-  const [deadlineDate, setDeadlineDate] = useState<string>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const saved = (JSON.parse(raw) as SavedState).deadlineDate;
-        if (saved && saved >= todayIso) return saved;
-      }
-    } catch {
-      // ignore
-    }
-    return defaultDeadline;
-  });
-
-  const [planTitle, setPlanTitle] = useState<string>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return (JSON.parse(raw) as SavedState).planTitle ?? '';
-    } catch {
-      // ignore
-    }
-    return '';
-  });
-
-  const [plan, setPlan] = useState<StudyPlan | null>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return (JSON.parse(raw) as SavedState).plan ?? null;
-    } catch {
-      // ignore
-    }
-    return null;
-  });
-
-  const [progress, setProgress] = useState<ProgressState>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return (JSON.parse(raw) as SavedState).progress ?? DEFAULT_PROGRESS;
-    } catch {
-      // ignore
-    }
-    return DEFAULT_PROGRESS;
-  });
-
-  const [calendarPrefs, setCalendarPrefs] = useState<CalendarPreferences>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return (JSON.parse(raw) as SavedState).calendarPrefs ?? DEFAULT_CAL_PREFS;
-    } catch {
-      // ignore
-    }
-    return DEFAULT_CAL_PREFS;
-  });
-
-  const [viewMode, setViewMode] = useState<'setup' | 'schedule'>(() =>
-    plan ? 'schedule' : 'setup'
-  );
+  const [viewMode, setViewMode] = useState<'setup' | 'schedule'>('setup');
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const payload: SavedState = {
-      materials,
-      startDate,
-      deadlineDate,
-      planTitle,
-      plan,
-      progress,
-      calendarPrefs,
+    let cancelled = false;
+
+    const loadInitialWorkspace = async () => {
+      try {
+        let workspace = await fetchWorkspace();
+
+        // One-time automatic migration if user had data in browser localStorage before local DB was added
+        if (workspace.materials.length === 0 && workspace.plans.length === 0) {
+          const rawLegacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+          if (rawLegacy) {
+            try {
+              const legacy = JSON.parse(rawLegacy) as LegacySavedState;
+              if ((legacy.materials?.length ?? 0) > 0 || legacy.plan) {
+                workspace = await migrateLegacyWorkspace({
+                  materials: legacy.materials,
+                  plan: legacy.plan,
+                  progress: legacy.progress,
+                  calendarPrefs: legacy.calendarPrefs,
+                  draft: {
+                    startDate: legacy.startDate,
+                    deadlineDate: legacy.deadlineDate,
+                    planTitle: legacy.planTitle,
+                  },
+                });
+                localStorage.removeItem(LEGACY_STORAGE_KEY);
+              }
+            } catch {
+              // ignore malformed legacy storage
+            }
+          }
+        }
+
+        if (cancelled) return;
+
+        setDbPath(workspace.dbRelativePath);
+        setMaterials(workspace.materials);
+        setPlans(workspace.plans);
+        setPlan(workspace.activePlan);
+        setProgress(workspace.activeProgress);
+        setCalendarPrefs(workspace.calendarPrefs);
+
+        if (workspace.draft.startDate && workspace.draft.startDate >= todayIso) {
+          setStartDate(workspace.draft.startDate);
+        }
+        if (workspace.draft.deadlineDate && workspace.draft.deadlineDate >= todayIso) {
+          setDeadlineDate(workspace.draft.deadlineDate);
+        }
+        if (workspace.draft.planTitle) {
+          setPlanTitle(workspace.draft.planTitle);
+        }
+        if (workspace.activePlan) {
+          setViewMode('schedule');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Could not connect to local database.');
+        }
+      } finally {
+        if (!cancelled) setLoadingDb(false);
+      }
     };
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [materials, startDate, deadlineDate, planTitle, plan, progress, calendarPrefs]);
+
+    void loadInitialWorkspace();
+    return () => {
+      cancelled = true;
+    };
+  }, [todayIso]);
 
   const studyDayCount =
     startDate >= todayIso && deadlineDate >= startDate
@@ -166,11 +161,34 @@ export function App() {
     return formatShortDate(iso);
   };
 
+  const persistDraft = (next: { startDate?: string; deadlineDate?: string; planTitle?: string }) => {
+    void saveSettings({
+      draft: {
+        startDate: next.startDate ?? startDate,
+        deadlineDate: next.deadlineDate ?? deadlineDate,
+        planTitle: next.planTitle ?? planTitle,
+      },
+    }).catch(() => {});
+  };
+
   const handleStartDateChange = (nextStart: string) => {
     setStartDate(nextStart);
+    let nextDeadline = deadlineDate;
     if (nextStart && deadlineDate < nextStart) {
-      setDeadlineDate(addDaysLocalIso(nextStart, 4));
+      nextDeadline = addDaysLocalIso(nextStart, 4);
+      setDeadlineDate(nextDeadline);
     }
+    persistDraft({ startDate: nextStart, deadlineDate: nextDeadline });
+  };
+
+  const handleDeadlineChange = (nextDeadline: string) => {
+    setDeadlineDate(nextDeadline);
+    persistDraft({ deadlineDate: nextDeadline });
+  };
+
+  const handlePlanTitleChange = (nextTitle: string) => {
+    setPlanTitle(nextTitle);
+    persistDraft({ planTitle: nextTitle });
   };
 
   const handleAddMaterials = (items: StudyMaterial[]) => {
@@ -184,6 +202,7 @@ export function App() {
 
   const handleRemoveMaterial = (id: string) => {
     setMaterials((prev) => prev.filter((m) => m.id !== id));
+    void deleteMaterial(id).catch(() => {});
   };
 
   const handleGenerate = async () => {
@@ -203,20 +222,57 @@ export function App() {
     setError(null);
     setGenerating(true);
     try {
-      const generated = await generateSchedule({
+      const result = await generateSchedule({
         materials,
         deadlineDate,
         startDate,
         clientToday: todayIso,
         planTitle: planTitle.trim() || undefined,
       });
-      setPlan(generated);
+      setPlan(result.plan);
+      setPlans(result.plans);
       setProgress(DEFAULT_PROGRESS);
       setViewMode('schedule');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate study plan.');
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const updateActiveProgress = (updater: (prev: ProgressState) => ProgressState) => {
+    if (!plan) return;
+    setProgress((prev) => {
+      const next = updater(prev);
+      void saveProgress(plan.id, next)
+        .then((updatedPlans) => setPlans(updatedPlans))
+        .catch(() => {});
+      return next;
+    });
+  };
+
+  const handleSwitchPlan = async (planId: string) => {
+    try {
+      const result = await activatePlan(planId);
+      setPlan(result.activePlan);
+      setProgress(result.activeProgress);
+      setPlans(result.plans);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not switch study plan.');
+    }
+  };
+
+  const handleDeletePlan = async (planId: string) => {
+    try {
+      const workspace = await deleteSavedPlan(planId);
+      setPlans(workspace.plans);
+      setPlan(workspace.activePlan);
+      setProgress(workspace.activeProgress);
+      if (!workspace.activePlan) {
+        setViewMode('setup');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete study plan.');
     }
   };
 
@@ -248,28 +304,40 @@ export function App() {
           </div>
         </div>
 
-        <div className="nav-pills">
-          <button
-            type="button"
-            className={`nav-tab ${viewMode === 'setup' ? 'active' : ''}`}
-            onClick={() => setViewMode('setup')}
-          >
-            1. Materials &amp; Deadline
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${viewMode === 'schedule' ? 'active' : ''}`}
-            disabled={!plan}
-            onClick={() => plan && setViewMode('schedule')}
-          >
-            2. Daily Schedule
-            {plan ? ` (${plan.totalDays}d)` : ''}
-          </button>
+        <div className="nav-right">
+          <div className="db-status-pill" title={`Saved locally on your device at ${dbPath}`}>
+            <Database size={13} />
+            <span>Local DB</span>
+          </div>
+
+          <div className="nav-pills">
+            <button
+              type="button"
+              className={`nav-tab ${viewMode === 'setup' ? 'active' : ''}`}
+              onClick={() => setViewMode('setup')}
+            >
+              1. Materials &amp; Deadline
+            </button>
+            <button
+              type="button"
+              className={`nav-tab ${viewMode === 'schedule' ? 'active' : ''}`}
+              disabled={!plan}
+              onClick={() => plan && setViewMode('schedule')}
+            >
+              2. Daily Schedule
+              {plan ? ` (${plan.totalDays}d)` : ''}
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="main-container">
-        {viewMode === 'setup' ? (
+        {loadingDb ? (
+          <div className="glass-card db-loading-card">
+            <Loader2 size={22} className="spin" />
+            <span>Loading your local study database ({dbPath})...</span>
+          </div>
+        ) : viewMode === 'setup' ? (
           <div className="setup-grid">
             <MaterialUploader
               materials={materials}
@@ -294,7 +362,7 @@ export function App() {
                   className="text-input"
                   placeholder="e.g. Cognitive Psych Midterm Prep"
                   value={planTitle}
-                  onChange={(e) => setPlanTitle(e.target.value)}
+                  onChange={(e) => handlePlanTitleChange(e.target.value)}
                 />
               </div>
 
@@ -340,7 +408,7 @@ export function App() {
                     className="text-input date-input"
                     min={startDate >= todayIso ? startDate : todayIso}
                     value={deadlineDate}
-                    onChange={(e) => setDeadlineDate(e.target.value)}
+                    onChange={(e) => handleDeadlineChange(e.target.value)}
                   />
                 </div>
 
@@ -353,7 +421,7 @@ export function App() {
                         key={preset.label}
                         type="button"
                         className={`preset-pill ${deadlineDate === target ? 'active' : ''}`}
-                        onClick={() => setDeadlineDate(target)}
+                        onClick={() => handleDeadlineChange(target)}
                       >
                         {preset.label}
                       </button>
@@ -380,8 +448,8 @@ export function App() {
                   </strong>
                 </div>
                 <div className="preview-row">
-                  <span>Nightly Routine</span>
-                  <strong>Summary + Checklist + Quiz</strong>
+                  <span>Saved On Device</span>
+                  <strong>{dbPath}</strong>
                 </div>
               </div>
 
@@ -422,11 +490,17 @@ export function App() {
           plan && (
             <ScheduleView
               plan={plan}
+              plans={plans}
               progress={progress}
               calendarPrefs={calendarPrefs}
-              onUpdateCalendarPrefs={setCalendarPrefs}
+              onUpdateCalendarPrefs={(nextPrefs) => {
+                setCalendarPrefs(nextPrefs);
+                void saveSettings({ calendarPrefs: nextPrefs }).catch(() => {});
+              }}
+              onSwitchPlan={(planId) => void handleSwitchPlan(planId)}
+              onDeletePlan={(planId) => void handleDeletePlan(planId)}
               onToggleFocus={(id) =>
-                setProgress((prev) => ({
+                updateActiveProgress((prev) => ({
                   ...prev,
                   completedFocusIds: {
                     ...prev.completedFocusIds,
@@ -435,7 +509,7 @@ export function App() {
                 }))
               }
               onToggleChecklist={(id) =>
-                setProgress((prev) => ({
+                updateActiveProgress((prev) => ({
                   ...prev,
                   completedChecklistIds: {
                     ...prev.completedChecklistIds,
@@ -444,19 +518,19 @@ export function App() {
                 }))
               }
               onSelectQuizAnswer={(questionId, optionIndex) =>
-                setProgress((prev) => ({
+                updateActiveProgress((prev) => ({
                   ...prev,
                   quizAnswers: { ...prev.quizAnswers, [questionId]: optionIndex },
                 }))
               }
               onSubmitDayQuiz={(dayNumber) =>
-                setProgress((prev) => ({
+                updateActiveProgress((prev) => ({
                   ...prev,
                   quizSubmittedDays: { ...prev.quizSubmittedDays, [dayNumber]: true },
                 }))
               }
               onResetDayQuiz={(dayNumber, questionIds) =>
-                setProgress((prev) => {
+                updateActiveProgress((prev) => {
                   const nextAnswers = { ...prev.quizAnswers };
                   for (const qid of questionIds) delete nextAnswers[qid];
                   return {

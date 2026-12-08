@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { DEFAULT_PROGRESS, StudyDatabase } from '../db/database.ts';
 import { addDaysIso, generateStudyPlan } from '../utils/curriculumEngine.ts';
 import { buildSampleMaterials } from '../utils/samplePack.ts';
 import { parseIntoSections } from '../utils/textParser.ts';
@@ -85,4 +86,64 @@ test('generateStudyPlan supports choosing a custom start date', () => {
   assert.equal(plan.totalDays, 3);
   assert.equal(plan.days[0].date, '2026-12-08');
   assert.equal(plan.days[2].date, '2026-12-10');
+});
+
+test('StudyDatabase persists materials, multiple plans, progress, and settings', () => {
+  const db = new StudyDatabase(':memory:');
+  try {
+    const materials = buildSampleMaterials();
+    db.upsertMaterials(materials);
+    assert.equal(db.listMaterials().length, 3);
+
+    const plan1 = generateStudyPlan({
+      materials,
+      startDate: '2026-12-06',
+      deadlineDate: '2026-12-08',
+      clientToday: '2026-12-05',
+      planTitle: 'Plan One',
+    });
+    db.savePlan(plan1, true);
+
+    const firstFocusId = plan1.days[0].daytimeFocus[0].id;
+    db.saveProgress(plan1.id, {
+      ...DEFAULT_PROGRESS,
+      completedFocusIds: { [firstFocusId]: true },
+    });
+
+    const plan2 = generateStudyPlan({
+      materials,
+      startDate: '2026-12-09',
+      deadlineDate: '2026-12-12',
+      clientToday: '2026-12-05',
+      planTitle: 'Plan Two',
+    });
+    // Ensure distinct IDs even if created in same millisecond
+    plan2.id = `${plan1.id}-second`;
+    db.savePlan(plan2, true);
+
+    let ws = db.getWorkspaceState();
+    assert.equal(ws.plans.length, 2);
+    assert.equal(ws.activePlan?.id, plan2.id);
+
+    const switched = db.activatePlan(plan1.id);
+    assert.equal(switched?.plan.id, plan1.id);
+    assert.equal(switched?.progress.completedFocusIds[firstFocusId], true);
+
+    db.saveCalendarPrefs({
+      studyTime: '08:30',
+      studyDurationMinutes: 50,
+      recapTime: '21:00',
+      recapDurationMinutes: 25,
+    });
+    ws = db.getWorkspaceState();
+    assert.equal(ws.calendarPrefs.studyTime, '08:30');
+    assert.equal(ws.activePlan?.id, plan1.id);
+
+    db.deletePlan(plan1.id);
+    ws = db.getWorkspaceState();
+    assert.equal(ws.plans.length, 1);
+    assert.equal(ws.activePlan?.id, plan2.id);
+  } finally {
+    db.close();
+  }
 });

@@ -1,4 +1,12 @@
-import type { StudyMaterial, StudyPlan } from '../../shared/types.ts';
+import type {
+  CalendarPreferences,
+  DraftSettings,
+  ProgressState,
+  SavedPlanSummary,
+  StudyMaterial,
+  StudyPlan,
+  WorkspaceState,
+} from '../../shared/types.ts';
 
 async function parseJson<T>(res: Response): Promise<T> {
   const data = (await res.json()) as T & { error?: string };
@@ -6,6 +14,26 @@ async function parseJson<T>(res: Response): Promise<T> {
     throw new Error(data.error || `Request failed (${res.status})`);
   }
   return data;
+}
+
+export async function fetchWorkspace(): Promise<WorkspaceState> {
+  const res = await fetch('/api/workspace');
+  return parseJson<WorkspaceState>(res);
+}
+
+export async function migrateLegacyWorkspace(payload: {
+  materials?: StudyMaterial[];
+  plan?: StudyPlan | null;
+  progress?: ProgressState;
+  calendarPrefs?: CalendarPreferences;
+  draft?: DraftSettings;
+}): Promise<WorkspaceState> {
+  const res = await fetch('/api/workspace/migrate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return parseJson<WorkspaceState>(res);
 }
 
 export async function uploadStudyFiles(files: File[]): Promise<StudyMaterial[]> {
@@ -42,9 +70,14 @@ export async function addYouTubeLink(url: string, customNotes?: string): Promise
 }
 
 export async function fetchSampleMaterials(): Promise<StudyMaterial[]> {
-  const res = await fetch('/api/materials/sample');
+  const res = await fetch('/api/materials/sample', { method: 'POST' });
   const data = await parseJson<{ materials: StudyMaterial[] }>(res);
   return data.materials;
+}
+
+export async function deleteMaterial(id: string): Promise<void> {
+  const res = await fetch(`/api/materials/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  await parseJson<{ ok: boolean }>(res);
 }
 
 export async function generateSchedule(params: {
@@ -53,12 +86,56 @@ export async function generateSchedule(params: {
   startDate?: string;
   clientToday: string;
   planTitle?: string;
-}): Promise<StudyPlan> {
+}): Promise<{ plan: StudyPlan; plans: SavedPlanSummary[] }> {
   const res = await fetch('/api/schedule/generate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
   });
-  const data = await parseJson<{ plan: StudyPlan }>(res);
-  return data.plan;
+  return parseJson<{ plan: StudyPlan; plans: SavedPlanSummary[] }>(res);
+}
+
+export async function activatePlan(planId: string): Promise<{
+  activePlan: StudyPlan;
+  activeProgress: ProgressState;
+  plans: SavedPlanSummary[];
+}> {
+  const res = await fetch(`/api/plans/${encodeURIComponent(planId)}/activate`, {
+    method: 'POST',
+  });
+  return parseJson<{
+    activePlan: StudyPlan;
+    activeProgress: ProgressState;
+    plans: SavedPlanSummary[];
+  }>(res);
+}
+
+export async function deleteSavedPlan(planId: string): Promise<WorkspaceState> {
+  const res = await fetch(`/api/plans/${encodeURIComponent(planId)}`, { method: 'DELETE' });
+  return parseJson<WorkspaceState>(res);
+}
+
+export async function saveProgress(
+  planId: string,
+  progress: ProgressState
+): Promise<SavedPlanSummary[]> {
+  const res = await fetch(`/api/plans/${encodeURIComponent(planId)}/progress`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(progress),
+  });
+  const data = await parseJson<{ ok: boolean; plans: SavedPlanSummary[] }>(res);
+  return data.plans;
+}
+
+export async function saveSettings(payload: {
+  calendarPrefs?: CalendarPreferences;
+  draft?: DraftSettings;
+}): Promise<void> {
+  const res = await fetch('/api/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  await parseJson<{ ok: boolean }>(res);
 }

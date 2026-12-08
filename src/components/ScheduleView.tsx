@@ -6,24 +6,34 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  FolderKanban,
   Moon,
   NotebookPen,
   SlidersHorizontal,
   Square,
   Sun,
+  Trash2,
   Youtube,
 } from 'lucide-react';
-import { useState } from 'react';
-import type { CalendarPreferences, ProgressState, StudyPlan } from '../../shared/types.ts';
+import { useEffect, useState } from 'react';
+import type {
+  CalendarPreferences,
+  ProgressState,
+  SavedPlanSummary,
+  StudyPlan,
+} from '../../shared/types.ts';
 import { addDaysLocalIso, downloadFullPlanIcs, getLocalTodayIso } from '../utils/calendar.ts';
 import { CalendarMenu } from './CalendarMenu.tsx';
 import { DailyQuiz } from './DailyQuiz.tsx';
 
 interface ScheduleViewProps {
   plan: StudyPlan;
+  plans: SavedPlanSummary[];
   progress: ProgressState;
   calendarPrefs: CalendarPreferences;
   onUpdateCalendarPrefs: (prefs: CalendarPreferences) => void;
+  onSwitchPlan: (planId: string) => void;
+  onDeletePlan: (planId: string) => void;
   onToggleFocus: (id: string) => void;
   onToggleChecklist: (id: string) => void;
   onSelectQuizAnswer: (questionId: string, optionIndex: number) => void;
@@ -34,9 +44,12 @@ interface ScheduleViewProps {
 
 export function ScheduleView({
   plan,
+  plans,
   progress,
   calendarPrefs,
   onUpdateCalendarPrefs,
+  onSwitchPlan,
+  onDeletePlan,
   onToggleFocus,
   onToggleChecklist,
   onSelectQuizAnswer,
@@ -46,6 +59,10 @@ export function ScheduleView({
 }: ScheduleViewProps) {
   const [selectedDayNum, setSelectedDayNum] = useState<number>(plan.days[0]?.dayNumber ?? 1);
   const [showTimeSettings, setShowTimeSettings] = useState(false);
+
+  useEffect(() => {
+    setSelectedDayNum(plan.days[0]?.dayNumber ?? 1);
+  }, [plan.id, plan.days]);
 
   const todayIso = getLocalTodayIso();
   const tomorrowIso = addDaysLocalIso(todayIso, 1);
@@ -88,6 +105,39 @@ export function ScheduleView({
 
   return (
     <div className="schedule-shell">
+      {plans.length > 1 && (
+        <section className="glass-card saved-plans-bar" aria-label="Saved study plans">
+          <div className="saved-plans-label">
+            <FolderKanban size={15} />
+            <span>Saved Plans ({plans.length})</span>
+          </div>
+          <div className="saved-plans-list">
+            {plans.map((p) => (
+              <div key={p.id} className={`saved-plan-chip ${p.id === plan.id ? 'active' : ''}`}>
+                <button
+                  type="button"
+                  className="saved-plan-select"
+                  onClick={() => p.id !== plan.id && onSwitchPlan(p.id)}
+                >
+                  <strong>{p.title}</strong>
+                  <span>
+                    {p.totalDays}d · {p.completionPct}%
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="saved-plan-del"
+                  aria-label={`Delete ${p.title}`}
+                  onClick={() => onDeletePlan(p.id)}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Top Plan Overview Bar */}
       <section className="glass-card overview-bar">
         <div className="overview-left">
