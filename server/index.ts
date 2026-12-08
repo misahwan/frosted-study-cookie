@@ -16,7 +16,11 @@ import type {
 import { StudyDatabase } from './db/database.ts';
 import { generateStudyPlan } from './utils/curriculumEngine.ts';
 import { buildSampleMaterials } from './utils/samplePack.ts';
-import { cleanText, countWords, parseIntoSections } from './utils/textParser.ts';
+import {
+  cleanText,
+  countWords,
+  parseIntoSectionsWithReport,
+} from './utils/textParser.ts';
 import { ingestYouTubeVideo } from './utils/youtubeIngest.ts';
 
 const require = createRequire(import.meta.url);
@@ -100,6 +104,30 @@ app.delete('/api/materials/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+app.put('/api/materials/:id/sections', (req, res) => {
+  const { excludedSectionIds } = req.body as { excludedSectionIds?: string[] };
+  if (!Array.isArray(excludedSectionIds)) {
+    res.status(400).json({ error: 'excludedSectionIds array is required.' });
+    return;
+  }
+  const excludedSet = new Set(excludedSectionIds);
+  const existing = db.listMaterials().find((m) => m.id === req.params.id);
+  if (!existing) {
+    res.status(404).json({ error: 'Material not found.' });
+    return;
+  }
+
+  const updated: StudyMaterial = {
+    ...existing,
+    sections: existing.sections.map((s) => ({
+      ...s,
+      excluded: excludedSet.has(s.id),
+    })),
+  };
+  db.upsertMaterials([updated]);
+  res.json({ material: updated });
+});
+
 app.post('/api/materials/upload', upload.array('files', 10), async (req, res) => {
   try {
     const uploadedFiles = req.files as Express.Multer.File[] | undefined;
@@ -149,7 +177,7 @@ app.post('/api/materials/upload', upload.array('files', 10), async (req, res) =>
 
       const id = createId('mat');
       const title = file.originalname;
-      const sections = parseIntoSections({
+      const { sections, skippedSections } = parseIntoSectionsWithReport({
         rawText,
         sourceId: id,
         sourceName: title,
@@ -166,6 +194,7 @@ app.post('/api/materials/upload', upload.array('files', 10), async (req, res) =>
         sections,
         status,
         statusNote,
+        skippedSections: skippedSections.length > 0 ? skippedSections : undefined,
         createdAt: new Date().toISOString(),
       });
     }
@@ -189,7 +218,7 @@ app.post('/api/materials/text', (req, res) => {
 
     const id = createId('notes');
     const resolvedTitle = title?.trim() || 'Pasted Study Notes';
-    const sections = parseIntoSections({
+    const { sections, skippedSections } = parseIntoSectionsWithReport({
       rawText: cleaned,
       sourceId: id,
       sourceName: resolvedTitle,
@@ -204,6 +233,7 @@ app.post('/api/materials/text', (req, res) => {
       wordCount: countWords(cleaned),
       sections,
       status: 'ready',
+      skippedSections: skippedSections.length > 0 ? skippedSections : undefined,
       createdAt: new Date().toISOString(),
     };
 
@@ -230,7 +260,7 @@ app.post('/api/materials/youtube', async (req, res) => {
       : yt.transcriptText;
 
     const id = createId('yt');
-    const sections = parseIntoSections({
+    const { sections } = parseIntoSectionsWithReport({
       rawText: combinedText,
       sourceId: id,
       sourceName: yt.title,

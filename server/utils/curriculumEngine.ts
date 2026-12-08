@@ -407,8 +407,13 @@ export function generateStudyPlan(params: {
 
   const totalDays = Math.min(60, spanDays + 1);
 
-  // Order sections in logical learning order: Foundations (1) -> Core (2) -> Deep Dive (3)
-  const allSections = params.materials.flatMap((m) => m.sections);
+  // Order active (non-excluded) sections in logical learning order: Foundations (1) -> Core (2) -> Deep Dive (3)
+  const allSections = params.materials.flatMap((m) =>
+    m.sections.filter((s) => !s.excluded)
+  );
+  if (allSections.length === 0) {
+    throw new Error('At least one study section must be selected to generate a schedule.');
+  }
   const orderedSections = [...allSections].sort((a, b) => {
     if (a.complexity !== b.complexity) return a.complexity - b.complexity;
     return a.order - b.order;

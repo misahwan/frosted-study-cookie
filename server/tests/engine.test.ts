@@ -3,7 +3,7 @@ import test from 'node:test';
 import { DEFAULT_PROGRESS, StudyDatabase } from '../db/database.ts';
 import { addDaysIso, generateStudyPlan } from '../utils/curriculumEngine.ts';
 import { buildSampleMaterials } from '../utils/samplePack.ts';
-import { parseIntoSections } from '../utils/textParser.ts';
+import { parseIntoSections, parseIntoSectionsWithReport } from '../utils/textParser.ts';
 import { extractYouTubeVideoId } from '../utils/youtubeIngest.ts';
 
 test('extractYouTubeVideoId handles standard, short, and shorts URLs', () => {
@@ -146,4 +146,49 @@ test('StudyDatabase persists materials, multiple plans, progress, and settings',
   } finally {
     db.close();
   }
+});
+
+test('parseIntoSectionsWithReport filters book front/back-matter while keeping chapters', () => {
+  const bookText = [
+    'Second Edition\nPublished by Example Academic Press\nISBN 978-0-123456-78-9\nAll rights reserved. No part of this book may be reproduced. Printed in the USA.',
+    '# Table of Contents',
+    'Preface ............... iv\nChapter 1: Cell Structure ............... 1\nChapter 2: Cellular Respiration ............... 24\nIndex ............... 310',
+    '# Preface',
+    'We wrote this textbook to help students build intuition. Thanks to our editors and reviewers for their feedback.',
+    '# Acknowledgments',
+    'Special thanks to the laboratory team and contributors who helped proofread these chapters.',
+    '# Chapter 1: Cell Structure',
+    'All living organisms are composed of cells. Eukaryotic cells contain membrane-bound organelles including the nucleus and mitochondria.',
+    '# Chapter 2: Cellular Respiration',
+    'Cellular respiration converts glucose and oxygen into ATP through glycolysis, the citric acid cycle, and oxidative phosphorylation.',
+    '# Index',
+    'ATP, 24, 29\nGlycolysis, 25, 28\nMitochondria, 4, 12, 30\nNucleus, 3, 9\nOrganelles, 2, 11\nRespiration, 24, 31',
+  ].join('\n\n');
+
+  const result = parseIntoSectionsWithReport({
+    rawText: bookText,
+    sourceId: 'book-1',
+    sourceName: 'Biology Textbook.pdf',
+    sourceType: 'pdf',
+  });
+
+  assert.equal(result.sections.length, 2);
+  assert.equal(result.sections[0].title, 'Chapter 1: Cell Structure');
+  assert.equal(result.sections[1].title, 'Chapter 2: Cellular Respiration');
+  assert.ok(result.skippedSections.length >= 4);
+});
+
+test('generateStudyPlan skips sections marked excluded', () => {
+  const materials = buildSampleMaterials();
+  materials[0].sections[0].excluded = true;
+
+  const plan = generateStudyPlan({
+    materials,
+    startDate: '2026-12-06',
+    deadlineDate: '2026-12-07',
+    clientToday: '2026-12-05',
+  });
+
+  const allFocusTitles = plan.days.flatMap((d) => d.daytimeFocus.map((f) => f.title));
+  assert.ok(!allFocusTitles.includes('1. Introduction to Memory & Learning'));
 });

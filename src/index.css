@@ -510,14 +510,138 @@ p {
   gap: 8px;
 }
 
+.material-item-card {
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--stroke-warm);
+  overflow: hidden;
+}
+
 .material-item {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.72);
+}
+
+.mat-skipped-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: 0.74rem;
+  color: var(--accent-cookie);
+}
+
+.mat-skipped-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.btn-sections-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: 1px solid var(--stroke-warm);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--ink-cocoa);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 5px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-sections-toggle:hover {
+  border-color: var(--accent-cookie);
+  color: var(--accent-cookie);
+}
+
+.sections-drawer {
+  border-top: 1px solid var(--stroke-warm);
+  background: rgba(244, 250, 255, 0.65);
+  padding: 10px 12px 12px;
+}
+
+.sections-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-cocoa);
+  margin-bottom: 8px;
+}
+
+.sections-drawer-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.link-mini {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent-cookie);
+  cursor: pointer;
+}
+
+.link-mini:hover {
+  text-decoration: underline;
+}
+
+.sections-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.section-pick-row {
+  width: 100%;
+  border: 1px solid var(--stroke-warm);
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 8px;
+  padding: 6px 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  color: var(--ink-espresso);
+  text-align: left;
+  cursor: pointer;
+}
+
+.section-pick-row.excluded {
+  opacity: 0.55;
+}
+
+.section-pick-row.excluded .section-pick-title {
+  text-decoration: line-through;
+}
+
+.section-pick-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section-pick-mins {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  flex-shrink: 0;
 }
 
 .mat-badge {

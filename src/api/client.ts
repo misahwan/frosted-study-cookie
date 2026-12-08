@@ -80,6 +80,19 @@ export async function deleteMaterial(id: string): Promise<void> {
   await parseJson<{ ok: boolean }>(res);
 }
 
+export async function updateMaterialSections(
+  id: string,
+  excludedSectionIds: string[]
+): Promise<StudyMaterial> {
+  const res = await fetch(`/api/materials/${encodeURIComponent(id)}/sections`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ excludedSectionIds }),
+  });
+  const data = await parseJson<{ material: StudyMaterial }>(res);
+  return data.material;
+}
+
 export async function generateSchedule(params: {
   materials: StudyMaterial[];
   deadlineDate: string;

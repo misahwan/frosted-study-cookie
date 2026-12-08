@@ -12,6 +12,7 @@ export interface MaterialSection {
   estimatedMinutes: number;
   /** 1 = Foundational / Intro, 2 = Core Concept, 3 = Deep Dive / Application */
   complexity: 1 | 2 | 3;
+  excluded?: boolean;
 }
 
 export interface StudyMaterial {
@@ -28,6 +29,7 @@ export interface StudyMaterial {
   sections: MaterialSection[];
   status: 'ready' | 'warning';
   statusNote?: string;
+  skippedSections?: string[];
   createdAt: string;
 }
 

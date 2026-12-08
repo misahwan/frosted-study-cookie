@@ -1,10 +1,15 @@
 import {
   AlertTriangle,
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
   FileText,
   Film,
   Loader2,
   NotebookPen,
+  SlidersHorizontal,
   Sparkles,
+  Square,
   Trash2,
   UploadCloud,
   Youtube,
@@ -22,18 +27,21 @@ interface MaterialUploaderProps {
   materials: StudyMaterial[];
   onAddMaterials: (items: StudyMaterial[]) => void;
   onRemoveMaterial: (id: string) => void;
+  onUpdateExcludedSections: (materialId: string, excludedSectionIds: string[]) => void;
 }
 
 export function MaterialUploader({
   materials,
   onAddMaterials,
   onRemoveMaterial,
+  onUpdateExcludedSections,
 }: MaterialUploaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<'files' | 'youtube' | 'notes'>('files');
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expandedMatId, setExpandedMatId] = useState<string | null>(null);
 
   // YouTube state
   const [ytUrl, setYtUrl] = useState('');
@@ -281,7 +289,11 @@ export function MaterialUploader({
           <span>Added Materials ({materials.length})</span>
           {materials.length > 0 && (
             <span className="muted-xs">
-              {materials.reduce((sum, m) => sum + m.sections.length, 0)} study blocks detected
+              {materials.reduce(
+                (sum, m) => sum + m.sections.filter((s) => !s.excluded).length,
+                0
+              )}{' '}
+              study blocks selected
             </span>
           )}
         </div>
@@ -293,34 +305,125 @@ export function MaterialUploader({
           </div>
         ) : (
           <ul className="materials-list">
-            {materials.map((mat) => (
-              <li key={mat.id} className="material-item">
-                <div className={`mat-badge mat-${mat.type}`}>{getTypeIcon(mat.type)}</div>
-                <div className="mat-info">
-                  <div className="mat-title-row">
-                    <strong title={mat.title}>{mat.title}</strong>
-                    <span className="mat-meta">
-                      {mat.sections.length} section{mat.sections.length === 1 ? '' : 's'} ·{' '}
-                      {mat.wordCount.toLocaleString()} words
-                    </span>
+            {materials.map((mat) => {
+              const activeCount = mat.sections.filter((s) => !s.excluded).length;
+              const isExpanded = expandedMatId === mat.id;
+
+              const toggleSection = (secId: string) => {
+                const nextExcluded = mat.sections
+                  .filter((s) => (s.id === secId ? !s.excluded : !!s.excluded))
+                  .map((s) => s.id);
+                onUpdateExcludedSections(mat.id, nextExcluded);
+              };
+
+              return (
+                <li key={mat.id} className="material-item-card">
+                  <div className="material-item">
+                    <div className={`mat-badge mat-${mat.type}`}>{getTypeIcon(mat.type)}</div>
+                    <div className="mat-info">
+                      <div className="mat-title-row">
+                        <strong title={mat.title}>{mat.title}</strong>
+                        <span className="mat-meta">
+                          {activeCount === mat.sections.length
+                            ? `${mat.sections.length} section${mat.sections.length === 1 ? '' : 's'}`
+                            : `${activeCount}/${mat.sections.length} sections selected`}{' '}
+                          · {mat.wordCount.toLocaleString()} words
+                        </span>
+                      </div>
+                      {mat.skippedSections && mat.skippedSections.length > 0 && (
+                        <div className="mat-skipped-note">
+                          <Sparkles size={12} />
+                          <span>
+                            Auto-skipped {mat.skippedSections.length} book front/back-matter block
+                            {mat.skippedSections.length === 1 ? '' : 's'} (
+                            {mat.skippedSections.slice(0, 3).join(', ')}
+                            {mat.skippedSections.length > 3 ? '...' : ''})
+                          </span>
+                        </div>
+                      )}
+                      {mat.statusNote && (
+                        <div className="mat-warning">
+                          <AlertTriangle size={13} />
+                          <span>{mat.statusNote}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {mat.sections.length > 1 && (
+                      <button
+                        type="button"
+                        className="btn-sections-toggle"
+                        onClick={() => setExpandedMatId(isExpanded ? null : mat.id)}
+                        aria-expanded={isExpanded}
+                      >
+                        <SlidersHorizontal size={13} />
+                        <span>Sections</span>
+                        {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={`Remove ${mat.title}`}
+                      onClick={() => onRemoveMaterial(mat.id)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
                   </div>
-                  {mat.statusNote && (
-                    <div className="mat-warning">
-                      <AlertTriangle size={13} />
-                      <span>{mat.statusNote}</span>
+
+                  {isExpanded && (
+                    <div className="sections-drawer">
+                      <div className="sections-drawer-head">
+                        <span>Choose which sections to include in your study plan:</span>
+                        <div className="sections-drawer-actions">
+                          <button
+                            type="button"
+                            className="link-mini"
+                            onClick={() => onUpdateExcludedSections(mat.id, [])}
+                          >
+                            Select all
+                          </button>
+                          <button
+                            type="button"
+                            className="link-mini"
+                            onClick={() =>
+                              onUpdateExcludedSections(
+                                mat.id,
+                                mat.sections.map((s) => s.id)
+                              )
+                            }
+                          >
+                            Clear all
+                          </button>
+                        </div>
+                      </div>
+                      <div className="sections-checklist">
+                        {mat.sections.map((sec) => {
+                          const included = !sec.excluded;
+                          return (
+                            <button
+                              key={sec.id}
+                              type="button"
+                              className={`section-pick-row ${included ? 'included' : 'excluded'}`}
+                              onClick={() => toggleSection(sec.id)}
+                            >
+                              {included ? (
+                                <CheckSquare size={15} className="check-on" />
+                              ) : (
+                                <Square size={15} className="check-off" />
+                              )}
+                              <span className="section-pick-title">{sec.title}</span>
+                              <span className="section-pick-mins">{sec.estimatedMinutes}m</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
-                </div>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={`Remove ${mat.title}`}
-                  onClick={() => onRemoveMaterial(mat.id)}
-                >
-                  <Trash2 size={15} />
-                </button>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

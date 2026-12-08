@@ -16,6 +16,7 @@ import {
   migrateLegacyWorkspace,
   saveProgress,
   saveSettings,
+  updateMaterialSections,
 } from './api/client.ts';
 import { FrostedCookieLogo } from './components/FrostedCookieLogo.tsx';
 import { MaterialUploader } from './components/MaterialUploader.tsx';
@@ -205,6 +206,24 @@ export function App() {
     void deleteMaterial(id).catch(() => {});
   };
 
+  const handleUpdateExcludedSections = (materialId: string, excludedSectionIds: string[]) => {
+    const excludedSet = new Set(excludedSectionIds);
+    setMaterials((prev) =>
+      prev.map((m) =>
+        m.id === materialId
+          ? {
+              ...m,
+              sections: m.sections.map((s) => ({
+                ...s,
+                excluded: excludedSet.has(s.id),
+              })),
+            }
+          : m
+      )
+    );
+    void updateMaterialSections(materialId, excludedSectionIds).catch(() => {});
+  };
+
   const handleGenerate = async () => {
     if (materials.length === 0) {
       setError('Add at least one PDF, document, YouTube video, or set of notes first.');
@@ -343,6 +362,7 @@ export function App() {
               materials={materials}
               onAddMaterials={handleAddMaterials}
               onRemoveMaterial={handleRemoveMaterial}
+              onUpdateExcludedSections={handleUpdateExcludedSections}
             />
 
             <aside className="glass-card deadline-card">
