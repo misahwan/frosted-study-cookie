@@ -298,7 +298,7 @@ export function MaterialUploader({
                 <div className={`mat-badge mat-${mat.type}`}>{getTypeIcon(mat.type)}</div>
                 <div className="mat-info">
                   <div className="mat-title-row">
-                    <strong>{mat.title}</strong>
+                    <strong title={mat.title}>{mat.title}</strong>
                     <span className="mat-meta">
                       {mat.sections.length} section{mat.sections.length === 1 ? '' : 's'} ·{' '}
                       {mat.wordCount.toLocaleString()} words

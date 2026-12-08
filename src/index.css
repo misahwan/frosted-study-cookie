@@ -290,6 +290,7 @@ p {
 .glass-card {
   position: relative;
   z-index: 1;
+  min-width: 0;
   background: var(--glass-bg);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -327,9 +328,13 @@ p {
 /* Setup Grid */
 .setup-grid {
   display: grid;
-  grid-template-columns: 1.45fr 1fr;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
+}
+
+.setup-grid > * {
+  min-width: 0;
 }
 
 .card-header-row {
@@ -548,9 +553,12 @@ p {
 .mat-title-row {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .mat-title-row strong {
+  display: block;
+  max-width: 100%;
   font-size: 0.88rem;
   white-space: nowrap;
   overflow: hidden;
@@ -1003,9 +1011,13 @@ p {
 /* Day 2-Column Grid */
 .day-grid {
   display: grid;
-  grid-template-columns: 1.08fr 1fr;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
+}
+
+.day-grid > * {
+  min-width: 0;
 }
 
 .panel-top {
@@ -1095,6 +1107,12 @@ p {
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--accent-cookie);
+}
+
+.focus-body h4,
+.day-hero-info h2,
+.overview-left h2 {
+  overflow-wrap: anywhere;
 }
 
 .focus-body h4 {
